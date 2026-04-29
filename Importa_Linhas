@@ -1,0 +1,113 @@
+Sub ConsolidarTesteAcresc()
+
+    Dim wsTeste As Worksheet, wsAcresc As Worksheet
+    Dim ultimaLinhaAcresc As Long, ultimaLinhaTeste As Long
+    Dim i As Long, j As Long, r As Long
+    Dim dataAcresc As Variant
+    Dim destinoLinha As Long
+    Dim wbAcresc As Workbook
+    Dim pasta As String
+    Dim linhaAtual As Long
+
+    pasta = ThisWorkbook.Path & "\"
+
+    ' Abrir Acresc.xlsx
+    Set wbAcresc = Workbooks.Open(pasta & "Acresc.xlsx")
+    Set wsAcresc = wbAcresc.Sheets(1)
+    Set wsTeste = ThisWorkbook.Sheets("Teste")
+
+    ultimaLinhaAcresc = wsAcresc.Cells(wsAcresc.Rows.Count, 1).End(xlUp).Row
+
+    ' =====================================================
+    ' INSERE OS REGISTROS DO ACRESC NO TESTE
+    ' =====================================================
+
+    For i = 2 To ultimaLinhaAcresc
+
+        dataAcresc = wsAcresc.Cells(i, 1).Value
+        destinoLinha = 0
+        ultimaLinhaTeste = wsTeste.Cells(wsTeste.Rows.Count, 1).End(xlUp).Row
+
+        ' procura se a data já existe
+        For j = 2 To ultimaLinhaTeste
+
+            If wsTeste.Cells(j, 1).Value = dataAcresc Then
+                destinoLinha = j
+                Exit For
+            End If
+
+        Next j
+
+        If destinoLinha > 0 Then
+
+            ' insere abaixo da data encontrada
+            wsTeste.Rows(destinoLinha + 1).Insert Shift:=xlDown
+            wsAcresc.Rows(i).Copy wsTeste.Rows(destinoLinha + 1)
+
+            ' remove a data da linha lançada
+            wsTeste.Cells(destinoLinha + 1, 1).ClearContents
+
+        Else
+
+            ' se não encontrou, insere na ordem cronológica
+            destinoLinha = ultimaLinhaTeste
+
+            For j = 2 To ultimaLinhaTeste
+
+                If IsDate(wsTeste.Cells(j, 1).Value) Then
+
+                    If wsTeste.Cells(j, 1).Value > dataAcresc Then
+                        destinoLinha = j - 1
+                        Exit For
+                    End If
+
+                End If
+
+            Next j
+
+            wsTeste.Rows(destinoLinha + 1).Insert Shift:=xlDown
+            wsAcresc.Rows(i).Copy wsTeste.Rows(destinoLinha + 1)
+
+        End If
+
+        linhaAtual = destinoLinha + 1
+
+        ' bordas da linha inserida
+        With wsTeste.Range("A" & linhaAtual & ":F" & linhaAtual)
+            .Borders.LineStyle = xlContinuous
+        End With
+
+    Next i
+
+    ' =====================================================
+    ' CORREÇÃO TOTAL DAS FÓRMULAS DA COLUNA F
+    ' =====================================================
+
+    ultimaLinhaTeste = wsTeste.Cells(wsTeste.Rows.Count, 6).End(xlUp).Row
+
+    For r = 3 To ultimaLinhaTeste
+
+        ' se existir valor em D ou E, recria a fórmula
+        If wsTeste.Cells(r, 4).Value <> "" Or wsTeste.Cells(r, 5).Value <> "" Then
+
+            wsTeste.Cells(r, 6).FormulaLocal = _
+                "=SOMA(F" & (r - 1) & "-D" & r & "+E" & r & ")"
+
+        End If
+
+    Next r
+
+    ' =====================================================
+    ' GARANTE QUE TODAS AS CÉLULAS FIQUEM EM ARIAL 10
+    ' =====================================================
+
+    With wsTeste.Cells
+        .Font.Name = "Arial"
+        .Font.Size = 10
+    End With
+
+    wbAcresc.Close SaveChanges:=False
+
+    MsgBox "Consolidação concluída com fórmulas corrigidas e fonte Arial 10 aplicada!", vbInformation
+
+End Sub
